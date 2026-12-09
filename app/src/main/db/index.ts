@@ -1,8 +1,8 @@
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { dirname } from 'node:path'
-import { mkdirSync } from 'node:fs'
-import { migrate, getSchemaVersion, LATEST_VERSION, DatabaseTooNewError } from './migrate'
+import { mkdirSync, existsSync } from 'node:fs'
+import { migrate, getSchemaVersion, pendingMigrations, LATEST_VERSION, DatabaseTooNewError } from './migrate'
 
 export { DatabaseTooNewError, LATEST_VERSION }
 
@@ -57,52 +57,66 @@ export function checkIntegrity(db: Db): string | null {
   return first === 'ok' ? null : (first ?? 'unknown failure')
 }
 
-export interface OpenResult {
+export interface ConnectResult {
   db: Db
+  /** Schema version as found on disk, BEFORE any migration. */
   schemaVersion: number
-  applied: string[]
-  /** True when the file did not exist and has just been created. */
+  /** True when the file did not exist before this call. */
   created: boolean
+  /** True when migrations are outstanding, so the caller can back up first. */
+  needsMigration: boolean
+  journalMode: string
 }
 
 /**
- * Open (or create) a library database, verify it, and migrate it.
+ * Connect, verify, but do NOT migrate.
  *
- * The caller is responsible for backing up before this runs when the schema is
- * about to change — see `openLibrary` in `library/open.ts`, which wires the
- * two together in the right order.
+ * Deliberately separate from migration so the caller can take a backup in
+ * between — SQLite's online backup API needs an open connection, and backing
+ * up after migrating would defeat the point.
  */
-export function openDatabase(
-  file: string,
-  opts: OpenOptions = {},
-  alreadyExists?: boolean
-): OpenResult {
+export function connectDatabase(file: string, opts: OpenOptions = {}): ConnectResult {
   mkdirSync(dirname(file), { recursive: true })
+  const existed = existsSync(file)
 
-  const created = alreadyExists === undefined ? false : !alreadyExists
   const db = new Database(file, { readonly: opts.readonly ?? false })
 
   try {
     applyPragmas(db, opts)
 
-    if (!opts.skipIntegrityCheck && !created) {
+    if (!opts.skipIntegrityCheck && existed) {
       const problem = checkIntegrity(db)
-      if (problem) {
-        db.close()
-        throw new IntegrityError(problem)
-      }
+      if (problem) throw new IntegrityError(problem)
     }
 
-    const before = getSchemaVersion(db)
-    if (before > LATEST_VERSION) {
-      db.close()
-      throw new DatabaseTooNewError(before, LATEST_VERSION)
-    }
+    const schemaVersion = getSchemaVersion(db)
+    if (schemaVersion > LATEST_VERSION) throw new DatabaseTooNewError(schemaVersion, LATEST_VERSION)
 
-    const result = migrate(db)
-    return { db, schemaVersion: result.to, applied: result.applied, created }
+    return {
+      db,
+      schemaVersion,
+      created: !existed,
+      needsMigration: pendingMigrations(schemaVersion).length > 0,
+      journalMode: String(db.pragma('journal_mode', { simple: true }))
+    }
   } catch (err) {
     if (db.open) db.close()
+    throw err
+  }
+}
+
+export interface OpenResult extends ConnectResult {
+  applied: string[]
+}
+
+/** Connect and migrate in one step. Used by tests and by simple callers. */
+export function openDatabase(file: string, opts: OpenOptions = {}): OpenResult {
+  const conn = connectDatabase(file, opts)
+  try {
+    const result = migrate(conn.db)
+    return { ...conn, schemaVersion: result.to, needsMigration: false, applied: result.applied }
+  } catch (err) {
+    if (conn.db.open) conn.db.close()
     throw err
   }
 }

@@ -7,9 +7,11 @@ import { DEFAULT_SETTINGS, type AppSettings } from '@shared/ipc'
  * A deliberately tiny JSON store for app-level preferences.
  *
  * This is NOT the library database. Library data lives in SQLite under the
- * user's chosen library root (Phase 1). These settings are machine-local and
- * must be readable before the library — the theme has to resolve before the
- * window is created, which is long before any library is open.
+ * user's chosen library root. These settings are machine-local and must be
+ * readable before the library — the theme has to resolve before the window is
+ * created, which is long before any library is open. `libraryRoot` lives here
+ * for the same reason, and because the same library folder may sit at a
+ * different path on a different machine.
  */
 
 const FILE = join(app.getPath('userData'), 'settings.json')
@@ -19,20 +21,29 @@ let cache: AppSettings | null = null
 function sanitise(raw: unknown): AppSettings {
   if (typeof raw !== 'object' || raw === null) return { ...DEFAULT_SETTINGS }
   const r = raw as Record<string, unknown>
+
   const pick = <K extends keyof AppSettings>(
     key: K,
     allowed: readonly AppSettings[K][]
   ): AppSettings[K] =>
     allowed.includes(r[key] as AppSettings[K]) ? (r[key] as AppSettings[K]) : DEFAULT_SETTINGS[key]
 
+  const bool = <K extends keyof AppSettings>(key: K): boolean =>
+    typeof r[key] === 'boolean' ? (r[key] as boolean) : (DEFAULT_SETTINGS[key] as boolean)
+
   return {
     theme: pick('theme', ['light', 'dark', 'system']),
     motion: pick('motion', ['full', 'reduced', 'off']),
     density: pick('density', ['comfortable', 'default', 'compact']),
-    sidebarCollapsed:
-      typeof r.sidebarCollapsed === 'boolean'
-        ? r.sidebarCollapsed
-        : DEFAULT_SETTINGS.sidebarCollapsed
+    sidebarCollapsed: bool('sidebarCollapsed'),
+    // A non-string or empty libraryRoot means "not chosen yet", which sends the
+    // user back to the wizard rather than crashing on an undefined path.
+    libraryRoot:
+      typeof r.libraryRoot === 'string' && r.libraryRoot.trim().length > 0
+        ? r.libraryRoot
+        : null,
+    wizardCompleted: bool('wizardCompleted'),
+    tier: pick('tier', ['minimal', 'standard', 'good', 'strong', null])
   }
 }
 

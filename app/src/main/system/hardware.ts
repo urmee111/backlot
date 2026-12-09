@@ -149,3 +149,51 @@ export function transcriptionEstimateSeconds(tier: Tier, durationMs: number): nu
   }
   return Math.round((durationMs / 1000) * ratio[tier])
 }
+
+/** Human-readable label for each tier, shown in the wizard and Settings. */
+const TIER_LABELS: Record<Tier, string> = {
+  minimal: 'Light',
+  standard: 'Balanced',
+  good: 'Fast',
+  strong: 'Maximum'
+}
+
+export interface TierSummary {
+  tier: Tier
+  label: string
+  summary: string
+  whisperModel: string
+  deepAnalysis: boolean
+  available: boolean
+}
+
+/**
+ * All four tiers, each marked with whether this machine can actually run it.
+ *
+ * The user sees every option rather than only the ones they qualify for: being
+ * told "Maximum needs 12 GB of VRAM and you have 6" is more useful than an
+ * option silently missing, and it explains why their machine was put where it
+ * was. They can still select a lower tier than detected.
+ */
+export function tierSummaries(profile: HardwareProfile): TierSummary[] {
+  const ramGb = profile.totalRamBytes / GB
+  const vramGb =
+    profile.gpu.vendor === 'nvidia' && profile.gpu.vramBytes ? profile.gpu.vramBytes / GB : 0
+
+  const canRun: Record<Tier, boolean> = {
+    // Always available: it is the fallback that works on anything.
+    minimal: true,
+    standard: ramGb >= 7,
+    good: ramGb >= 14 && vramGb >= 6,
+    strong: ramGb >= 30 && vramGb >= 12
+  }
+
+  return (Object.keys(TIERS) as Tier[]).map((tier) => ({
+    tier,
+    label: TIER_LABELS[tier],
+    summary: TIERS[tier].summary,
+    whisperModel: TIERS[tier].whisperModel,
+    deepAnalysis: TIERS[tier].vlm !== false,
+    available: canRun[tier]
+  }))
+}

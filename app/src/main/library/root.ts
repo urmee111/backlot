@@ -251,13 +251,22 @@ export function acquireLibraryLock(root: string): LockResult {
       held = null // Unreadable lock is treated as stale.
     }
 
-    if (held && held.host === hostname() && isProcessAlive(held.pid)) {
-      return { acquired: false, heldBy: held }
+    if (held) {
+      // A lock written by another machine cannot be checked for liveness:
+      // process ids are meaningless across hosts. Refuse rather than risk two
+      // processes writing one SQLite file over a network share.
+      if (held.host !== hostname()) return { acquired: false, heldBy: held }
+
+      if (isProcessAlive(held.pid)) return { acquired: false, heldBy: held }
+
+      // Stale lock from a crashed instance on this machine. Safe to take over.
+      writeLock(file)
+      return { acquired: true, stolenFrom: held }
     }
 
-    // Stale lock: the holder is gone, or the file was unreadable. Take it over.
+    // The lock file was unreadable, so there is nothing to honour.
     writeLock(file)
-    return held ? { acquired: true, stolenFrom: held } : { acquired: true }
+    return { acquired: true }
   }
 
   writeLock(file)

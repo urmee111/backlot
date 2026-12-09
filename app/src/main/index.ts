@@ -2,9 +2,18 @@ import { app, BrowserWindow, session } from 'electron'
 import { getSettings } from './settings'
 import { applyThemeSource, currentTheme, watchSystemTheme, broadcastTheme } from './theme'
 import { createMainWindow } from './window'
-import { registerIpc } from './ipc'
+import { registerIpc, broadcastLibraryStatus } from './ipc'
+import { registerBacklotScheme, registerBacklotProtocol } from './protocol'
+import { openLibrary, closeLibrary } from './library/open'
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL']
+
+/**
+ * Must happen at module load, before app.whenReady(). Electron will not accept
+ * a privileged scheme registration after the app is ready, and without it
+ * <video src="backlot://..."> cannot issue range requests.
+ */
+registerBacklotScheme()
 
 /**
  * Single instance. Edge case A10: launching the app again must focus the
@@ -23,8 +32,9 @@ if (!gotLock) {
     }
   })
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     applyContentSecurityPolicy()
+    registerBacklotProtocol()
 
     // Resolve the theme BEFORE creating the window, so backgroundColor and the
     // initial HTML both start correct. See theme.ts.
@@ -39,6 +49,18 @@ if (!gotLock) {
       if (getSettings().theme === 'system') broadcastTheme(resolved)
     })
 
+    // Reopen the last library in the background. The renderer shows the wizard
+    // or an error screen based on the status it gets back, so a failure here is
+    // a normal state rather than a crash: the drive may be unplugged (A7), the
+    // folder deleted, or another instance may hold the lock (A11).
+    if (settings.libraryRoot) {
+      const outcome = await openLibrary(settings.libraryRoot)
+      broadcastLibraryStatus(outcome.status)
+      if (outcome.status.state !== 'open') {
+        console.warn(`[library] could not reopen ${settings.libraryRoot}:`, outcome.status)
+      }
+    }
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow(currentTheme())
     })
@@ -46,6 +68,21 @@ if (!gotLock) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
+  })
+
+  /**
+   * Close the database before exiting, so WAL is checkpointed and the library
+   * lock is released. Electron does not await async listeners, so quitting is
+   * cancelled once, the shutdown runs, and then quit is called again.
+   */
+  let shuttingDown = false
+  app.on('before-quit', (event) => {
+    if (shuttingDown) return
+    event.preventDefault()
+    shuttingDown = true
+    void closeLibrary()
+      .catch((err) => console.error('[library] error during shutdown:', err))
+      .finally(() => app.quit())
   })
 }
 
@@ -55,7 +92,8 @@ if (!gotLock) {
  * its HMR client; production gets neither.
  *
  * `connect-src http://127.0.0.1:*` is here for the Phase 3 extension bridge and
- * the Phase 9 Ollama connection. `media-src backlot:` is the Phase 1 protocol.
+ * the Phase 9 Ollama connection. `media-src backlot:` is the local media
+ * protocol registered above.
  */
 function applyContentSecurityPolicy(): void {
   const policy = isDev
@@ -66,7 +104,7 @@ function applyContentSecurityPolicy(): void {
         "img-src 'self' backlot: data: blob:",
         "media-src 'self' backlot: blob:",
         "font-src 'self' data:",
-        "connect-src 'self' ws: http://127.0.0.1:*"
+        "connect-src 'self' ws: http://127.0.0.1:* backlot:"
       ]
     : [
         "default-src 'self' backlot:",
@@ -75,7 +113,7 @@ function applyContentSecurityPolicy(): void {
         "img-src 'self' backlot: data: blob:",
         "media-src 'self' backlot: blob:",
         "font-src 'self' data:",
-        "connect-src 'self' http://127.0.0.1:*",
+        "connect-src 'self' http://127.0.0.1:* backlot:",
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'none'"
