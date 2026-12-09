@@ -24,9 +24,17 @@ const COMPONENTS_DIR = join(here, '..', 'src', 'main', 'components')
 const PINS_PATH = join(COMPONENTS_DIR, 'pins.json')
 const SPECS_PATH = join(COMPONENTS_DIR, 'components.json')
 
-// Generous: this downloads ~130 MB in full, sometimes over a slow link, and a
-// spurious timeout here leaves a component unpinned and therefore disabled.
-const TIMEOUT_MS = 20 * 60 * 1000
+/**
+ * Timeouts.
+ *
+ * CONNECT_TIMEOUT_MS bounds getting the response headers. STALL_TIMEOUT_MS
+ * bounds the gap BETWEEN chunks, not the whole transfer — a 92 MB archive on a
+ * slow line is healthy and must not be killed just for taking a while, which
+ * is what a single whole-request timeout did. Only an actually stalled
+ * connection should fail.
+ */
+const CONNECT_TIMEOUT_MS = 60_000
+const STALL_TIMEOUT_MS = 90_000
 
 /**
  * Read the specs from the same JSON the app reads, so the two cannot disagree.
@@ -55,7 +63,7 @@ async function readSpecs() {
 async function resolveGithubAsset(repo, tagPattern, assetPattern) {
   const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=30`, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Backlot-pin-script' },
-    signal: AbortSignal.timeout(TIMEOUT_MS)
+    signal: AbortSignal.timeout(CONNECT_TIMEOUT_MS)
   })
   if (!response.ok) throw new Error(`GitHub returned ${response.status} for ${repo}`)
 
@@ -92,30 +100,53 @@ async function resolveGithubAsset(repo, tagPattern, assetPattern) {
   )
 }
 
-async function hashUrl(url) {
-  const response = await fetch(url, {
-    headers: { 'User-Agent': 'Backlot-pin-script', Accept: '*/*' },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  })
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
-  if (!response.body) throw new Error('empty response body')
-
-  const hash = createHash('sha256')
-  let bytes = 0
-  let lastLog = 0
-
-  for await (const chunk of response.body) {
-    hash.update(chunk)
-    bytes += chunk.length
-    if (bytes - lastLog > 10 * 1024 * 1024) {
-      lastLog = bytes
-      process.stdout.write(`    ${(bytes / 1024 / 1024).toFixed(0)} MB…\n`)
-    }
+async function hashUrl(url, expectedBytes) {
+  // One controller for the whole request, armed by a timer that is reset on
+  // every chunk. Progress keeps it alive; silence kills it.
+  const controller = new AbortController()
+  let stallTimer
+  const arm = () => {
+    clearTimeout(stallTimer)
+    stallTimer = setTimeout(
+      () => controller.abort(new Error(`no data for ${STALL_TIMEOUT_MS / 1000}s`)),
+      STALL_TIMEOUT_MS
+    )
   }
 
-  if (bytes === 0) throw new Error('downloaded zero bytes')
-  return { sha256: hash.digest('hex'), bytes, finalUrl: url }
+  arm()
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'Backlot-pin-script', Accept: '*/*' },
+      redirect: 'follow',
+      signal: controller.signal
+    })
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+    if (!response.body) throw new Error('empty response body')
+
+    const total = Number(response.headers.get('content-length')) || expectedBytes || 0
+    const hash = createHash('sha256')
+    let bytes = 0
+    let lastLog = 0
+    const startedAt = Date.now()
+
+    for await (const chunk of response.body) {
+      arm()
+      hash.update(chunk)
+      bytes += chunk.length
+      if (bytes - lastLog > 5 * 1024 * 1024) {
+        lastLog = bytes
+        const mb = (bytes / 1024 / 1024).toFixed(0)
+        const pct = total ? ` (${Math.round((bytes / total) * 100)}%)` : ''
+        const kbs = Math.round(bytes / 1024 / Math.max(1, (Date.now() - startedAt) / 1000))
+        process.stdout.write(`    ${mb} MB${pct} at ${kbs} KB/s\n`)
+      }
+    }
+
+    if (bytes === 0) throw new Error('downloaded zero bytes')
+    return { sha256: hash.digest('hex'), bytes, finalUrl: url }
+  } finally {
+    clearTimeout(stallTimer)
+  }
 }
 
 async function main() {
@@ -143,6 +174,9 @@ async function main() {
     try {
       let version = spec.version
       let url
+      // The release feed reports the asset size, which gives the progress line
+      // a percentage before any bytes arrive.
+      let expectedBytes
 
       if (spec.githubRepo) {
         const resolved = await resolveGithubAsset(
@@ -152,6 +186,7 @@ async function main() {
         )
         version = resolved.version
         url = resolved.url
+        expectedBytes = resolved.bytes
       } else {
         url = spec.urlTemplate.replaceAll('{version}', version)
       }
@@ -159,7 +194,7 @@ async function main() {
       console.log(`  version ${version}`)
       console.log(`  ${url}`)
 
-      const { sha256, bytes } = await hashUrl(url)
+      const { sha256, bytes } = await hashUrl(url, expectedBytes)
 
       pins[spec.id] = {
         version,
