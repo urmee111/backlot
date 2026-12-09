@@ -1,0 +1,49 @@
+{
+  "_comment": "The external tools Backlot downloads. Plain JSON on purpose: both manifest.ts and scripts/pin-components.mjs read this file, so the build script never has to parse TypeScript source. It used to, and the regex-escaping in patterns arrived double-escaped, which silently stopped every assetPattern from matching.",
+  "components": [
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg",
+      "purpose": "Reads, trims and converts video. Nothing in Backlot works without it.",
+      "required": true,
+      "approxBytes": 92274688,
+      "version": "unpinned",
+      "urlTemplate": "https://github.com/BtbN/FFmpeg-Builds/releases/download/{version}/ffmpeg-win64-gpl.zip",
+      "githubRepo": "BtbN/FFmpeg-Builds",
+      "tagPattern": "^autobuild-",
+      "assetPattern": "win64-gpl-\\d[\\d.]*\\.zip$",
+      "archive": "zip",
+      "stripRoot": true,
+      "executable": "bin/ffmpeg.exe",
+      "versionArg": "-version"
+    },
+    {
+      "id": "ytdlp",
+      "name": "yt-dlp",
+      "purpose": "Downloads video from YouTube, Vimeo, Instagram and similar sites.",
+      "required": true,
+      "approxBytes": 18874368,
+      "version": "unpinned",
+      "urlTemplate": "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp.exe",
+      "githubRepo": "yt-dlp/yt-dlp",
+      "assetPattern": "^yt-dlp\\.exe$",
+      "archive": "raw",
+      "stripRoot": false,
+      "executable": "yt-dlp.exe",
+      "versionArg": "--version"
+    },
+    {
+      "id": "python",
+      "name": "Python runtime",
+      "purpose": "Runs transcription and tagging on your machine, so nothing is uploaded.",
+      "required": false,
+      "approxBytes": 11534336,
+      "version": "3.12.8",
+      "urlTemplate": "https://www.python.org/ftp/python/{version}/python-{version}-embed-amd64.zip",
+      "archive": "zip",
+      "stripRoot": false,
+      "executable": "python.exe",
+      "versionArg": "--version"
+    }
+  ]
+}

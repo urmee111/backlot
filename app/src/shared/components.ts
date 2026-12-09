@@ -4,7 +4,12 @@
  * Types only, shared by main and renderer.
  */
 
-export type ComponentId = 'python' | 'ffmpeg' | 'ytdlp' | 'gallerydl'
+/**
+ * gallery-dl (Pinterest, Dribbble) is absent on purpose: it no longer ships a
+ * Windows binary that can be checksum-pinned, so it arrives in Phase 2 from a
+ * hash-pinned PyPI wheel. See the note in main/components/manifest.ts.
+ */
+export type ComponentId = 'python' | 'ffmpeg' | 'ytdlp'
 
 export type ComponentState =
   | { status: 'missing' }

@@ -36,7 +36,7 @@ export const tierSchema = z.enum(TIERS)
 
 export const wizardCompleteSchema = z.object({ tier: tierSchema })
 
-export const COMPONENT_IDS = ['python', 'ffmpeg', 'ytdlp', 'gallerydl'] as const
+export const COMPONENT_IDS = ['python', 'ffmpeg', 'ytdlp'] as const
 
 export const componentIdSchema = z.enum(COMPONENT_IDS)
 

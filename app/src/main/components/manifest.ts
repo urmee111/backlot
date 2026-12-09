@@ -1,4 +1,5 @@
 import type { ComponentId } from '@shared/components'
+import componentsJson from './components.json'
 
 /**
  * What Backlot downloads on first run, and how to verify it.
@@ -71,74 +72,28 @@ export interface ComponentSpec {
   versionArg: string
 }
 
-export const COMPONENTS: readonly ComponentSpec[] = [
-  {
-    id: 'ffmpeg',
-    name: 'FFmpeg',
-    purpose: 'Reads, trims and converts video. Nothing in Backlot works without it.',
-    required: true,
-    approxBytes: 85 * 1024 * 1024,
-    version: 'unpinned',
-    // BtbN publishes versioned GitHub releases that stay available. gyan.dev
-    // was the first choice and had to be abandoned: it deletes older builds,
-    // so any version-specific URL 404s within months and every pinned hash
-    // goes stale.
-    urlTemplate: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/{version}/ffmpeg.zip',
-    githubRepo: 'BtbN/FFmpeg-Builds',
-    // Only the numbered releases; skip the rolling "latest" master builds.
-    tagPattern: '^n\\d',
-    // GPL static build: self-contained, so there are no shared libraries to
-    // place on PATH and nothing to go missing on the user's machine.
-    assetPattern: 'win64-gpl-\\d[\\d.]*\\.zip$',
-    archive: 'zip',
-    stripRoot: true,
-    executable: 'bin/ffmpeg.exe',
-    versionArg: '-version'
-  },
-  {
-    id: 'ytdlp',
-    name: 'yt-dlp',
-    purpose: 'Downloads video from YouTube, Vimeo, Instagram and similar sites.',
-    required: true,
-    approxBytes: 18 * 1024 * 1024,
-    version: 'unpinned',
-    urlTemplate: 'https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp.exe',
-    githubRepo: 'yt-dlp/yt-dlp',
-    assetPattern: '^yt-dlp\\.exe$',
-    archive: 'raw',
-    stripRoot: false,
-    executable: 'yt-dlp.exe',
-    versionArg: '--version'
-  },
-  {
-    id: 'gallerydl',
-    name: 'gallery-dl',
-    purpose: 'Downloads images and boards from Pinterest and Dribbble.',
-    required: true,
-    approxBytes: 14 * 1024 * 1024,
-    version: 'unpinned',
-    urlTemplate: 'https://github.com/mikf/gallery-dl/releases/download/{version}/gallery-dl.exe',
-    githubRepo: 'mikf/gallery-dl',
-    assetPattern: '^gallery-dl\\.exe$',
-    archive: 'raw',
-    stripRoot: false,
-    executable: 'gallery-dl.exe',
-    versionArg: '--version'
-  },
-  {
-    id: 'python',
-    name: 'Python runtime',
-    purpose: 'Runs transcription and tagging on your machine, so nothing is uploaded.',
-    required: false,
-    approxBytes: 11 * 1024 * 1024,
-    version: '3.12.8',
-    urlTemplate: 'https://www.python.org/ftp/python/{version}/python-{version}-embed-amd64.zip',
-    archive: 'zip',
-    stripRoot: false,
-    executable: 'python.exe',
-    versionArg: '--version'
-  }
-] as const
+/**
+ * Loaded from components.json rather than declared here.
+ *
+ * Both this file and scripts/pin-components.mjs need these specs. The script
+ * used to scrape them out of this file's source with a regex, which arrived
+ * double-escaped — so `^yt-dlp\.exe$` became a pattern matching a literal
+ * backslash and failed to match an asset list that plainly contained
+ * yt-dlp.exe. One shared JSON file removes that whole class of bug.
+ *
+ * ## Why gallery-dl is not here
+ *
+ * Pinterest and Dribbble downloading needs gallery-dl, and gallery-dl no
+ * longer attaches a Windows binary to its GitHub releases — recent releases
+ * carry zero assets. There is therefore nothing to pin. It arrives in Phase 2,
+ * installed from a hash-pinned PyPI wheel into the embedded Python runtime,
+ * which is where the hash-pinned requirements file for faster-whisper and the
+ * rest has to live anyway. Pointing it at an unverifiable URL to keep the
+ * feature list intact would defeat the purpose of this file.
+ */
+export const COMPONENTS: readonly ComponentSpec[] = (
+  componentsJson as { components: ComponentSpec[] }
+).components
 
 export function specFor(id: ComponentId): ComponentSpec {
   const spec = COMPONENTS.find((c) => c.id === id)

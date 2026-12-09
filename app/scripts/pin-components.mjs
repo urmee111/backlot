@@ -20,44 +20,28 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const PINS_PATH = join(here, '..', 'src', 'main', 'components', 'pins.json')
-const MANIFEST_PATH = join(here, '..', 'src', 'main', 'components', 'manifest.ts')
+const COMPONENTS_DIR = join(here, '..', 'src', 'main', 'components')
+const PINS_PATH = join(COMPONENTS_DIR, 'pins.json')
+const SPECS_PATH = join(COMPONENTS_DIR, 'components.json')
 
 // Generous: this downloads ~130 MB in full, sometimes over a slow link, and a
 // spurious timeout here leaves a component unpinned and therefore disabled.
 const TIMEOUT_MS = 20 * 60 * 1000
 
 /**
- * The script reads the specs out of manifest.ts rather than duplicating them,
- * so the two can never disagree. A tiny parse is enough and avoids compiling
- * TypeScript just to run a build script.
+ * Read the specs from the same JSON the app reads, so the two cannot disagree.
+ *
+ * This used to scrape manifest.ts with a regex. Don't go back to that: the
+ * pattern strings came through with their escaping doubled, so `^yt-dlp\.exe$`
+ * became a pattern matching a literal backslash and quietly failed to match an
+ * asset list that plainly contained yt-dlp.exe.
  */
 async function readSpecs() {
-  const source = await readFile(MANIFEST_PATH, 'utf8')
-  const body = source.slice(
-    source.indexOf('export const COMPONENTS'),
-    source.indexOf('export function specFor')
-  )
-
-  const specs = []
-  for (const block of body.split(/\n  \{\n/).slice(1)) {
-    const pick = (key) => {
-      const match = block.match(new RegExp(`${key}:\\s*'([^']*)'`))
-      return match ? match[1] : undefined
-    }
-    const id = pick('id')
-    if (!id) continue
-    specs.push({
-      id,
-      name: pick('name'),
-      version: pick('version'),
-      urlTemplate: pick('urlTemplate'),
-      githubRepo: pick('githubRepo'),
-      tagPattern: pick('tagPattern'),
-      assetPattern: pick('assetPattern')
-    })
+  const parsed = JSON.parse(await readFile(SPECS_PATH, 'utf8'))
+  if (!Array.isArray(parsed.components)) {
+    throw new Error(`${SPECS_PATH} has no "components" array`)
   }
-  return specs
+  return parsed.components
 }
 
 /**

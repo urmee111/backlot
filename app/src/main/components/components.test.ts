@@ -40,6 +40,43 @@ describe('manifest', () => {
     )
   })
 
+  /**
+   * These three guard the bug that cost the most time in this phase: the
+   * patterns were read through a regex-based source scrape and arrived
+   * double-escaped, so every assetPattern matched a literal backslash and
+   * nothing resolved. They now come from components.json, and these tests
+   * assert the patterns work against real publisher filenames.
+   */
+  it('has patterns that compile as regexes', () => {
+    for (const spec of COMPONENTS) {
+      if (spec.assetPattern) expect(() => new RegExp(spec.assetPattern!)).not.toThrow()
+      if (spec.tagPattern) expect(() => new RegExp(spec.tagPattern!)).not.toThrow()
+    }
+  })
+
+  it('matches the real yt-dlp asset name and not its siblings', () => {
+    const re = new RegExp(specFor('ytdlp').assetPattern!)
+    expect(re.test('yt-dlp.exe')).toBe(true)
+    expect(re.test('yt-dlp_arm64.exe')).toBe(false)
+    expect(re.test('yt-dlp.tar.gz')).toBe(false)
+    expect(re.test('SHA2-256SUMS')).toBe(false)
+  })
+
+  it('picks the static GPL FFmpeg build, not the shared one', () => {
+    const spec = specFor('ffmpeg')
+    const asset = new RegExp(spec.assetPattern!)
+    // Real names taken from a BtbN autobuild release.
+    expect(asset.test('ffmpeg-n8.1.4-6-gb017be31ff-win64-gpl-8.1.zip')).toBe(true)
+    expect(asset.test('ffmpeg-n8.1.4-6-gb017be31ff-win64-gpl-shared-8.1.zip')).toBe(false)
+    expect(asset.test('ffmpeg-N-129746-g840e827cc0-win64-gpl.zip')).toBe(false)
+    expect(asset.test('ffmpeg-n8.1.4-6-gb017be31ff-winarm64-gpl-8.1.zip')).toBe(false)
+
+    const tag = new RegExp(spec.tagPattern!)
+    expect(tag.test('autobuild-2026-12-09-12-43')).toBe(true)
+    // The rolling "latest" tag is a moving target and must not be pinned.
+    expect(tag.test('latest')).toBe(false)
+  })
+
   it('substitutes every occurrence, not just the first', () => {
     const url = resolveUrl(specFor('python'), '3.13.1')
     expect(url).not.toContain('{version}')

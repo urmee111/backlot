@@ -24,11 +24,22 @@ npm run dev
 
 ## Pinning the external components — read before releasing
 
-Backlot downloads FFmpeg, yt-dlp, gallery-dl and a Python runtime at first
-run, then executes them with the user's privileges. TLS proves you reached the
-host; it does not prove the file is the one that was reviewed. So every
-download is verified against a pinned sha256 in
-`src/main/components/pins.json`.
+Backlot downloads FFmpeg, yt-dlp and an embedded Python runtime at first run,
+then executes them with the user's privileges. TLS proves you reached the host;
+it does not prove the file is the one that was reviewed. So every download is
+verified against a pinned sha256 in `src/main/components/pins.json`.
+
+The component list itself lives in `src/main/components/components.json`,
+which both the app and the pin script read. Keep it that way — the script used
+to scrape the specs out of `manifest.ts` with a regex, and the pattern strings
+arrived double-escaped, so every `assetPattern` silently matched a literal
+backslash and nothing resolved.
+
+**gallery-dl is deliberately absent.** Pinterest and Dribbble downloading needs
+it, and it no longer attaches a Windows binary to its GitHub releases, so there
+is nothing to pin. It arrives in Phase 2 from a hash-pinned PyPI wheel
+installed into the embedded Python — which is where the hash-pinned
+requirements file for faster-whisper has to live anyway.
 
 **A component with no valid pin is refused at install time.** That is
 deliberate. A downloader that falls back to "HTTPS is probably fine" is
