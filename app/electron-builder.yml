@@ -1,0 +1,41 @@
+appId: com.backlot.app
+productName: Backlot
+copyright: ''
+
+directories:
+  output: release
+  buildResources: resources
+
+files:
+  - out/**/*
+  - package.json
+
+# The installer stays slim. Python, FFmpeg, yt-dlp, gallery-dl and the Whisper
+# model are fetched by the first-run wizard (Phase 1), resumable and checksummed.
+# An offline bundle variant adds them to extraResources for restricted networks.
+# extraResources:
+#   - from: vendor/
+#     to: vendor/
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  # Code signing — start the certificate purchase in week 2. An unsigned
+  # installer hits the SmartScreen wall and stops non-technical users dead.
+  # EV certificate, hardware token or cloud HSM, in the client's business name.
+  # certificateSubjectName: ''
+  # signingHashAlgorithms: ['sha256']
+
+nsis:
+  oneClick: false
+  perMachine: false # per-user by default: no admin prompt
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Backlot
+  # The uninstaller must offer to keep the library folder, and default to
+  # keeping it. Never silently delete the user's media. See include script:
+  # include: resources/installer.nsh
+
+publish: null # set to a generic provider when the update host is chosen

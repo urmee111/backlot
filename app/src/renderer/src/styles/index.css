@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/*
+  Tailwind v4 bridge.
+
+  `@theme inline` is load-bearing: it makes Tailwind emit `var(--bg-surface)`
+  rather than copying the value at build time. That is what lets a utility like
+  `bg-surface` follow the runtime theme switch. Without `inline`, every utility
+  would be frozen to the light value and dark mode would silently not work.
+
+  Components use these utilities. They never touch raw hex, and they never
+  reference the primitive ramps (--cocoa-*, --terra-*) directly.
+*/
+
+@custom-variant dark ([data-theme='dark'] &);
+
+@theme inline {
+  --color-app: var(--bg-app);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-2: var(--bg-surface-2);
+  --color-surface-3: var(--bg-surface-3);
+  --color-inset: var(--bg-inset);
+  --color-sidebar: var(--bg-sidebar);
+  --color-scrim: var(--bg-scrim);
+
+  --color-line: var(--border-subtle);
+  --color-line-default: var(--border-default);
+  --color-line-strong: var(--border-strong);
+  --color-focus: var(--border-focus);
+
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-ink-3: var(--text-muted);
+  --color-ink-inverse: var(--text-inverse);
+  --color-ink-accent: var(--text-accent);
+  --color-on-accent: var(--text-on-accent);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-active: var(--accent-active);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-hover: var(--accent-soft-hover);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --font-sans: var(--font-ui);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+
+  --ease-out: var(--ease-out);
+  --ease-brand: var(--ease-brand);
+  --ease-spring: var(--ease-spring);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow: hidden;
+  }
+
+  /* Electron: the window chrome is ours, so none of the default browser
+     selection or drag behaviour should apply to the shell. */
+  body {
+    user-select: none;
+    cursor: default;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  [data-selectable] {
+    user-select: text;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+  }
+
+  /* Media in dark mode is reduced slightly: bright thumbnails against a dark
+     UI glare during long sessions. Removed on hover and in the detail view. */
+  [data-theme='dark'] .media-dim {
+    filter: brightness(0.94);
+    transition: filter var(--dur-fast) var(--ease-out);
+  }
+  [data-theme='dark'] .media-dim:hover {
+    filter: none;
+  }
+}
+
+@utility glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-border);
+}

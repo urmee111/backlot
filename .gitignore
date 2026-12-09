@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Build output
+out/
+dist/
+release/
+.vite/
+*.tsbuildinfo
+
+# Secrets — never commit. The Chrome-extension pairing token lives in Windows
+# Credential Manager, not here, but keep this net in place anyway.
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+
+# Code signing — the EV certificate and its password never enter the repo.
+certs/
+*.cer
+*.crt
+
+# Logs and diagnostics
+*.log
+npm-debug.log*
+logs/
+
+# A developer's own library folder, if they point one inside the repo
+/library/
+/Library/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

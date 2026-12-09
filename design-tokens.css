@@ -1,0 +1,351 @@
+/* =============================================================================
+   Backlot — Design Tokens
+   Palette derived from the client's reference image (dessert-cafe menu):
+   warm cream, blush/peach, dusty mauve, terracotta, deep cocoa.
+
+   Three modes: light, dark, system.
+   `system` is not a third token set — it resolves to light or dark at runtime.
+   The app writes data-theme="light" | "dark" on <html>; "system" is stored as a
+   *preference*, resolved via Electron nativeTheme.shouldUseDarkColors.
+
+   Every colour below is a raw value. Components must NEVER use raw values —
+   only the semantic tokens. That is what makes three themes cheap.
+   ========================================================================== */
+
+/* -----------------------------------------------------------------------------
+   1. PRIMITIVES — the raw ramps. Never reference these in components.
+   -------------------------------------------------------------------------- */
+:root {
+  /* Cocoa (neutral, warm-biased — replaces grey everywhere) */
+  --cocoa-50:  #FBF7F4;
+  --cocoa-100: #F5EDE8;
+  --cocoa-150: #EFE4DD;
+  --cocoa-200: #E6D5CC;
+  --cocoa-300: #D9C0B4;
+  --cocoa-400: #BFA09B;  /* the mauve from the reference backdrop */
+  --cocoa-500: #A08B82;
+  --cocoa-600: #7A6158;
+  --cocoa-700: #574039;
+  --cocoa-800: #3B2A25;
+  --cocoa-900: #2A1D1A;
+  --cocoa-950: #17100E;
+
+  /* Terracotta (primary accent — the "Dessert Cafe" script colour) */
+  --terra-100: #F6DCD1;
+  --terra-200: #EFC9BA;  /* blush */
+  --terra-300: #E3A58E;
+  --terra-400: #D4876C;
+  --terra-500: #C2705A;  /* core accent */
+  --terra-600: #AD5F4B;
+  --terra-700: #A8513B;  /* accent-ink: passes AA for small text on cream */
+  --terra-800: #8A4030;
+
+  /* Supporting hues — kept desaturated so they sit inside the warm world */
+  --sage-400:  #8FA98C;
+  --sage-600:  #5E7A5C;
+  --honey-400: #DDB263;
+  --honey-600: #A87C28;
+  --berry-400: #C0564B;
+  --berry-600: #9A3F36;
+  --plum-400:  #9B7E9E;
+
+  /* Fixed */
+  --white: #FFFFFF;
+  --black: #000000;
+}
+
+/* -----------------------------------------------------------------------------
+   2. SEMANTIC TOKENS — LIGHT
+   -------------------------------------------------------------------------- */
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces, back to front */
+  --bg-app:         var(--cocoa-50);
+  --bg-canvas:      #F7F0EB;          /* board canvas, slightly deeper than app */
+  --bg-surface:     var(--white);     /* cards, panels, modals */
+  --bg-surface-2:   var(--cocoa-100); /* nested surfaces, hovered rows */
+  --bg-surface-3:   var(--cocoa-150);
+  --bg-inset:       var(--cocoa-150); /* inputs, wells, progress tracks */
+  --bg-scrim:       rgb(59 42 37 / 0.45);
+  --bg-sidebar:     var(--cocoa-100);
+
+  /* Lines */
+  --border-subtle:  var(--cocoa-200);
+  --border-default: var(--cocoa-300);
+  --border-strong:  var(--cocoa-400);
+  --border-focus:   var(--terra-500);
+
+  /* Text */
+  --text-primary:   var(--cocoa-800);
+  --text-secondary: var(--cocoa-600);
+  --text-muted:     var(--cocoa-500);
+  --text-inverse:   var(--cocoa-50);
+  --text-accent:    var(--terra-700);   /* use THIS for accent-coloured text */
+  --text-on-accent: var(--white);
+
+  /* Accent */
+  --accent:         var(--terra-500);
+  --accent-hover:   var(--terra-600);
+  --accent-active:  var(--terra-700);
+  --accent-soft:    var(--terra-100);   /* chip / selected-row background */
+  --accent-soft-hover: #F0CFC1;
+  --accent-ring:    rgb(194 112 90 / 0.35);
+
+  /* Status */
+  --success:     var(--sage-600);
+  --success-soft:#E4EDE2;
+  --warning:     var(--honey-600);
+  --warning-soft:#F7EBD2;
+  --danger:      var(--berry-600);
+  --danger-soft: #F7E0DD;
+  --info:        var(--plum-400);
+  --info-soft:   #EDE6EE;
+
+  /* Media chrome — sits over thumbnails, must work on any image */
+  --media-scrim-top:    linear-gradient(to bottom, rgb(23 16 14 / 0.55), transparent 42%);
+  --media-scrim-bottom: linear-gradient(to top,    rgb(23 16 14 / 0.75), transparent 55%);
+  --media-placeholder:  var(--cocoa-150);
+
+  /* Elevation — warm-tinted shadows, never neutral black */
+  --shadow-xs: 0 1px 2px rgb(87 64 57 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(87 64 57 / 0.08), 0 1px 2px rgb(87 64 57 / 0.06);
+  --shadow-md: 0 4px 12px rgb(87 64 57 / 0.10), 0 2px 4px rgb(87 64 57 / 0.06);
+  --shadow-lg: 0 12px 28px rgb(87 64 57 / 0.14), 0 4px 8px rgb(87 64 57 / 0.08);
+  --shadow-xl: 0 24px 56px rgb(87 64 57 / 0.18), 0 8px 16px rgb(87 64 57 / 0.10);
+  --shadow-sticker: 0 6px 16px rgb(87 64 57 / 0.22);
+
+  /* Glass — used for the top bar and board toolbars only */
+  --glass-bg:     rgb(255 255 255 / 0.72);
+  --glass-border: rgb(255 255 255 / 0.60);
+  --glass-blur:   saturate(160%) blur(18px);
+
+  /* 3D scene lighting (fed into React Three Fiber) */
+  --r3f-key:    #FFF3EC;
+  --r3f-fill:   #E3A58E;
+  --r3f-rim:    #BFA09B;
+  --r3f-env:    #F7F0EB;
+  --r3f-key-intensity:  1.15;
+  --r3f-amb-intensity:  0.75;
+}
+
+/* -----------------------------------------------------------------------------
+   3. SEMANTIC TOKENS — DARK
+   Not an inversion. Warm espresso, not neutral charcoal, or the brand dies.
+   Accent is lightened (terra-500 fails contrast on dark) and surfaces are
+   *lifted* with lighter cocoa rather than with white overlays.
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-app:         var(--cocoa-950);
+  --bg-canvas:      #120C0B;
+  --bg-surface:     #201715;
+  --bg-surface-2:   #2A1F1C;
+  --bg-surface-3:   #342724;
+  --bg-inset:       #140E0D;
+  --bg-scrim:       rgb(0 0 0 / 0.65);
+  --bg-sidebar:     #1C1413;
+
+  --border-subtle:  #2E2320;
+  --border-default: #3A2B27;
+  --border-strong:  #4E3A34;
+  --border-focus:   #E08C70;
+
+  --text-primary:   #F5E9E3;
+  --text-secondary: #C2A89E;
+  --text-muted:     #907A72;
+  --text-inverse:   var(--cocoa-900);
+  --text-accent:    #EDA186;
+  --text-on-accent: #2A1D1A;
+
+  --accent:         #E08C70;
+  --accent-hover:   #EDA186;
+  --accent-active:  #F3B59E;
+  --accent-soft:    #3A251E;
+  --accent-soft-hover: #482D24;
+  --accent-ring:    rgb(224 140 112 / 0.40);
+
+  --success:     var(--sage-400);
+  --success-soft:#1F2A1E;
+  --warning:     var(--honey-400);
+  --warning-soft:#2E2414;
+  --danger:      #E0786C;
+  --danger-soft: #331A17;
+  --info:        #B79ABA;
+  --info-soft:   #251E27;
+
+  --media-scrim-top:    linear-gradient(to bottom, rgb(0 0 0 / 0.60), transparent 42%);
+  --media-scrim-bottom: linear-gradient(to top,    rgb(0 0 0 / 0.80), transparent 55%);
+  --media-placeholder:  #2A1F1C;
+
+  /* Dark shadows read as almost nothing — depth comes from borders + glow */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.40);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.50), 0 1px 2px rgb(0 0 0 / 0.40);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.55), 0 2px 4px rgb(0 0 0 / 0.40);
+  --shadow-lg: 0 12px 28px rgb(0 0 0 / 0.60), 0 4px 8px rgb(0 0 0 / 0.45);
+  --shadow-xl: 0 24px 56px rgb(0 0 0 / 0.70), 0 8px 16px rgb(0 0 0 / 0.50);
+  --shadow-sticker: 0 6px 18px rgb(0 0 0 / 0.65);
+
+  --glass-bg:     rgb(32 23 21 / 0.72);
+  --glass-border: rgb(245 233 227 / 0.10);
+  --glass-blur:   saturate(140%) blur(18px);
+
+  --r3f-key:    #FFD9C6;
+  --r3f-fill:   #C2705A;
+  --r3f-rim:    #8A4030;
+  --r3f-env:    #17100E;
+  --r3f-key-intensity:  0.85;
+  --r3f-amb-intensity:  0.35;
+}
+
+/* -----------------------------------------------------------------------------
+   4. MODE-INDEPENDENT TOKENS
+   -------------------------------------------------------------------------- */
+:root {
+  /* Type scale — Fraunces for display (it has the warm, slightly playful
+     character of the reference's script), Inter for UI, JetBrains Mono for
+     timecodes. Script faces are reserved for empty states and board titles —
+     never for UI labels. */
+  --font-display: "Fraunces", "Georgia", serif;
+  --font-ui:      "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+  --text-2xs: 0.6875rem;  /* 11px — timecodes, badges */
+  --text-xs:  0.75rem;    /* 12px — meta, captions */
+  --text-sm:  0.8125rem;  /* 13px — default UI */
+  --text-base:0.875rem;   /* 14px — body */
+  --text-md:  1rem;       /* 16px — card titles */
+  --text-lg:  1.25rem;    /* 20px */
+  --text-xl:  1.625rem;   /* 26px */
+  --text-2xl: 2.25rem;    /* 36px — display */
+  --text-3xl: 3rem;       /* 48px — empty-state display */
+
+  --leading-tight: 1.2;
+  --leading-snug:  1.35;
+  --leading-normal:1.55;
+
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide:  0.04em;   /* small caps labels */
+
+  /* Spacing — 4px base */
+  --space-0:  0;
+  --space-1:  0.25rem;
+  --space-2:  0.5rem;
+  --space-3:  0.75rem;
+  --space-4:  1rem;
+  --space-5:  1.25rem;
+  --space-6:  1.5rem;
+  --space-8:  2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radii — generous and soft, matching the reference's rounded arcs */
+  --radius-xs:  4px;
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  16px;
+  --radius-xl:  22px;
+  --radius-2xl: 32px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --sidebar-w:        248px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h:         52px;
+  --filterbar-h:      48px;
+  --inspector-w:      340px;
+  --grid-gap:         16px;
+  --grid-min-card:    216px;   /* feeds CSS grid auto-fill */
+
+  /* Motion — one scale, used by both CSS and Motion/Framer */
+  --dur-instant: 80ms;
+  --dur-fast:    140ms;
+  --dur-normal:  220ms;
+  --dur-slow:    380ms;
+  --dur-slower:  620ms;
+
+  --ease-out:    cubic-bezier(0.22, 1, 0.36, 1);      /* default exit-to-rest */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);   /* stickers, pop-ins */
+  --ease-brand:  cubic-bezier(0.32, 0.72, 0, 1);      /* panels, sheets */
+
+  /* Z-index — one ladder, no ad-hoc values */
+  --z-canvas:      0;
+  --z-sticky:      10;
+  --z-sidebar:     20;
+  --z-topbar:      30;
+  --z-dropdown:    40;
+  --z-drag:        50;
+  --z-modal:       60;
+  --z-toast:       70;
+  --z-tooltip:     80;
+  --z-command:     90;
+}
+
+/* -----------------------------------------------------------------------------
+   5. ACCESSIBILITY — reduced motion.
+   This is not optional: the 3D and sticker layers must fully disable.
+   `--motion-ok` is read by JS to skip mounting R3F canvases entirely.
+   -------------------------------------------------------------------------- */
+:root { --motion-ok: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-ok: 0; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* App-level override: Settings → Appearance → Animations: Full | Reduced | Off.
+   Set data-motion="off" on <html> to force it regardless of OS setting. */
+[data-motion="off"] { --motion-ok: 0; }
+[data-motion="reduced"] { --motion-ok: 0.5; }
+
+/* -----------------------------------------------------------------------------
+   6. FOCUS — visible in all three modes, never removed.
+   -------------------------------------------------------------------------- */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* -----------------------------------------------------------------------------
+   7. WINDOWS SPECIFICS
+   -------------------------------------------------------------------------- */
+/* Custom title bar drag region (frameless window). */
+.titlebar-drag   { -webkit-app-region: drag; }
+.titlebar-nodrag { -webkit-app-region: no-drag; }
+
+/* Windows scrollbars are ugly by default; theme them. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--radius-pill);
+}
+*::-webkit-scrollbar-thumb:hover { background-color: var(--border-strong); background-clip: content-box; }
+
+/* -----------------------------------------------------------------------------
+   8. THEME TRANSITION
+   Animate the swap, but exclude transforms or every card on screen will slide.
+   -------------------------------------------------------------------------- */
+[data-theme-transition="1"] :where(*) {
+  transition: background-color var(--dur-normal) var(--ease-out),
+              border-color     var(--dur-normal) var(--ease-out),
+              color            var(--dur-normal) var(--ease-out),
+              fill             var(--dur-normal) var(--ease-out),
+              box-shadow       var(--dur-normal) var(--ease-out) !important;
+}
