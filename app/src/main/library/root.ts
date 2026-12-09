@@ -5,10 +5,11 @@ import {
   existsSync,
   unlinkSync,
   statfsSync,
+  readdirSync,
   accessSync,
   constants
 } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve, sep, dirname } from 'node:path'
 import { hostname } from 'node:os'
 
 /**
@@ -115,24 +116,76 @@ export interface RootValidation {
   cloudProvider: CloudProvider | null
 }
 
+/**
+ * Walk up until a directory that actually exists.
+ *
+ * Needed because validation must not create anything: the candidate folder
+ * usually does not exist yet, but its drive and parent do, and that is what
+ * can be tested.
+ */
+export function nearestExistingAncestor(path: string): string | null {
+  let current = resolve(path)
+  for (;;) {
+    if (existsSync(current)) return current
+    const parent = dirname(current)
+    // At a drive root or filesystem root, dirname returns the same path.
+    if (parent === current) return null
+    current = parent
+  }
+}
+
+/**
+ * Check a candidate library folder WITHOUT touching the filesystem.
+ *
+ * This used to `mkdirSync` the candidate in order to write a probe file, which
+ * meant the wizard created a folder in the user's home directory just for
+ * showing them a suggested path — before they had agreed to anything, and
+ * leaving litter behind if they chose somewhere else. Validation is a question,
+ * not an action: it now probes the nearest existing ancestor instead.
+ */
 export function validateLibraryRoot(path: string, env: NodeJS.ProcessEnv = process.env): RootValidation {
   const errors: string[] = []
   const warnings: string[] = []
   let freeBytes: number | null = null
 
+  const base = nearestExistingAncestor(path)
+
+  if (base === null) {
+    errors.push(
+      'That drive is not available. If it is an external disk, connect it and try again.'
+    )
+    return { ok: false, errors, warnings, freeBytes, cloudProvider: detectCloudSync(path, env) }
+  }
+
   // A5: probe writability for real rather than trusting permission bits —
   // on Windows, ACLs and controlled-folder-access make the bits unreliable.
+  // The probe goes in the nearest existing ancestor and is removed immediately.
   try {
-    mkdirSync(path, { recursive: true })
-    const probe = join(path, `.backlot-write-test-${process.pid}`)
+    const probe = join(base, `.backlot-write-test-${process.pid}`)
     writeFileSync(probe, 'ok')
     unlinkSync(probe)
   } catch {
     errors.push(`Backlot cannot write to this folder. Choose another, or check its permissions.`)
   }
 
+  // Picking a folder that already holds unrelated files is usually a mistake —
+  // someone selecting their Documents root rather than a new folder inside it.
+  if (existsSync(path) && !libraryExists(path)) {
+    try {
+      const entries = readdirSync(path).filter((e) => !e.startsWith('.'))
+      if (entries.length > 0) {
+        warnings.push(
+          `This folder already contains ${entries.length} item${entries.length === 1 ? '' : 's'}. ` +
+            `Backlot will add its own folders alongside them. Consider a new, empty folder instead.`
+        )
+      }
+    } catch {
+      // Unreadable directory listing is not worth blocking on.
+    }
+  }
+
   try {
-    const stats = statfsSync(path)
+    const stats = statfsSync(base)
     freeBytes = stats.bavail * stats.bsize
     if (freeBytes < MIN_FREE_BYTES) {
       errors.push(

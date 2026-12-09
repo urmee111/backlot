@@ -21,6 +21,7 @@ import {
   libraryExists,
   databasePath,
   validateLibraryRoot,
+  nearestExistingAncestor,
   LIBRARY_DIRS,
   LOCK_FILENAME,
   type LockInfo
@@ -267,6 +268,26 @@ describe('isProcessAlive', () => {
   })
 })
 
+describe('nearestExistingAncestor', () => {
+  it('returns the path itself when it exists', () => {
+    expect(nearestExistingAncestor(root)).toBe(root)
+  })
+
+  it('walks up past folders that do not exist yet', () => {
+    expect(nearestExistingAncestor(join(root, 'a', 'b', 'c'))).toBe(root)
+  })
+
+  it('does not create anything on the way', () => {
+    nearestExistingAncestor(join(root, 'a', 'b', 'c'))
+    expect(existsSync(join(root, 'a'))).toBe(false)
+  })
+
+  it('terminates rather than looping at the root', () => {
+    // Either a real root (exists) or null, but it must return.
+    expect(() => nearestExistingAncestor('Q:\\nope\\nope')).not.toThrow()
+  })
+})
+
 describe('validateLibraryRoot', () => {
   it('accepts a writable temp folder', () => {
     const result = validateLibraryRoot(root, {} as NodeJS.ProcessEnv)
@@ -274,17 +295,53 @@ describe('validateLibraryRoot', () => {
     expect(result.errors).toEqual([])
   })
 
-  it('creates the folder if it does not exist yet', () => {
+  /**
+   * Validation must not touch the disk. It used to mkdirSync the candidate in
+   * order to write a probe file, so the wizard created a folder in the user's
+   * home directory merely by suggesting a path to them — before they had
+   * agreed to anything, and leaving it behind if they chose elsewhere.
+   */
+  it('does NOT create the folder it is asked about', () => {
     const nested = join(root, 'does', 'not', 'exist')
     const result = validateLibraryRoot(nested, {} as NodeJS.ProcessEnv)
-    expect(existsSync(nested)).toBe(true)
+    expect(existsSync(nested)).toBe(false)
+    expect(existsSync(join(root, 'does'))).toBe(false)
+    // Still usable: the parent exists and is writable.
     expect(result.ok).toBe(true)
+    expect(result.freeBytes).toBeGreaterThan(0)
   })
 
   it('leaves no write-probe file behind', () => {
-    validateLibraryRoot(root, {} as NodeJS.ProcessEnv)
+    validateLibraryRoot(join(root, 'newlib'), {} as NodeJS.ProcessEnv)
     const leftovers = readdirSync(root).filter((f) => f.includes('write-test'))
     expect(leftovers).toEqual([])
+  })
+
+  it('reports an unavailable drive rather than inventing one', () => {
+    const result = validateLibraryRoot('Q:\\NoSuchDrive\\Backlot', {} as NodeJS.ProcessEnv)
+    // On Windows this drive does not exist. On a POSIX test runner the path
+    // resolves under cwd, which does exist — so only assert the shape.
+    if (!result.ok) expect(result.errors.join(' ')).toMatch(/drive is not available/i)
+  })
+
+  it('warns when the chosen folder already has unrelated files in it', () => {
+    writeFileSync(join(root, 'holiday-photo.jpg'), 'x')
+    writeFileSync(join(root, 'notes.txt'), 'x')
+    const result = validateLibraryRoot(root, {} as NodeJS.ProcessEnv)
+    expect(result.ok).toBe(true)
+    expect(result.warnings.some((w) => w.includes('2 items'))).toBe(true)
+  })
+
+  it('does not warn about an empty folder', () => {
+    const result = validateLibraryRoot(root, {} as NodeJS.ProcessEnv)
+    expect(result.warnings.some((w) => w.includes('already contains'))).toBe(false)
+  })
+
+  it('does not warn about a folder that is already a library', () => {
+    scaffoldLibrary(root)
+    writeFileSync(databasePath(root), '')
+    const result = validateLibraryRoot(root, {} as NodeJS.ProcessEnv)
+    expect(result.warnings.some((w) => w.includes('already contains'))).toBe(false)
   })
 
   it('warns, but does not block, for a cloud-synced folder', () => {
