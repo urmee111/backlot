@@ -6,6 +6,12 @@ import type {
   Tier,
   TierSummary
 } from './library'
+import type {
+  ComponentId,
+  ComponentProgress,
+  ComponentState,
+  ComponentsSnapshot
+} from './components'
 
 /**
  * The single typed IPC surface.
@@ -85,6 +91,12 @@ export interface IpcChannels {
   'hardware:detect': { in: void; out: HardwareProfile }
   'hardware:tiers': { in: void; out: TierSummary[] }
   'wizard:complete': { in: { tier: Tier }; out: AppSettings }
+
+  // --- Phase 1: external components ---------------------------------------
+  'components:snapshot': { in: void; out: ComponentsSnapshot }
+  'components:install': { in: { id: ComponentId }; out: ComponentState }
+  'components:install-all': { in: void; out: ComponentsSnapshot }
+  'components:cancel': { in: { id: ComponentId }; out: void }
 }
 
 /** Push events, used with `window.api.on`. */
@@ -93,6 +105,7 @@ export interface IpcEvents {
   'settings:changed': AppSettings
   'window:state-changed': WindowState
   'library:status-changed': LibraryStatus
+  'components:changed': ComponentProgress
 }
 
 export type IpcChannel = keyof IpcChannels
@@ -118,14 +131,19 @@ export const IPC_CHANNELS = [
   'library:backup-now',
   'hardware:detect',
   'hardware:tiers',
-  'wizard:complete'
+  'wizard:complete',
+  'components:snapshot',
+  'components:install',
+  'components:install-all',
+  'components:cancel'
 ] as const satisfies readonly IpcChannel[]
 
 export const IPC_EVENTS = [
   'theme:changed',
   'settings:changed',
   'window:state-changed',
-  'library:status-changed'
+  'library:status-changed',
+  'components:changed'
 ] as const satisfies readonly IpcEvent[]
 
 /** Background colours used before the first paint, so there is no theme flash. */

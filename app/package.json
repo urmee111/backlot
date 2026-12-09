@@ -15,7 +15,8 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "package": "npm run build && electron-builder --win",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "pin:components": "node scripts/pin-components.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

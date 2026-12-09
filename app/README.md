@@ -18,7 +18,42 @@ npm run dev
 | `npm run build` | Builds main, preload and renderer into `out/` |
 | `npm run start` | Runs the built app (no dev server) |
 | `npm run typecheck` | Typechecks main/preload and renderer separately |
+| `npm run test` | Vitest, unit tests for main-process logic |
+| `npm run pin:components` | Records the sha256 of every external download (see below) |
 | `npm run package` | Builds, then produces an NSIS installer in `release/` |
+
+## Pinning the external components — read before releasing
+
+Backlot downloads FFmpeg, yt-dlp, gallery-dl and a Python runtime at first
+run, then executes them with the user's privileges. TLS proves you reached the
+host; it does not prove the file is the one that was reviewed. So every
+download is verified against a pinned sha256 in
+`src/main/components/pins.json`.
+
+**A component with no valid pin is refused at install time.** That is
+deliberate. A downloader that falls back to "HTTPS is probably fine" is
+security theatre, and the failure mode is a trojaned `ffmpeg.exe` running
+inside a client's studio. The app shows such components as unavailable with an
+explanation rather than fetching them.
+
+To pin, or to bump a version:
+
+```bash
+npm run pin:components          # all of them, ~130 MB
+npm run pin:components -- ytdlp # just one
+```
+
+Then **review the diff** before committing. `pins.json` is the integrity
+boundary for every executable the app fetches; a wrong pin makes verification
+meaningless. Each entry records the exact URL the digest came from, and the
+installer downloads that URL rather than rebuilding it from a template —
+publishers rename release assets, and a reconstructed URL can point at a
+different file than the one you reviewed.
+
+`yt-dlp` is a special case: extractors rot within days of a platform changing
+its player, so pinning it to an app release would leave downloads broken until
+the next app release. The pin is a floor. Phase 2 adds a user-visible updater
+that re-pins from the release feed.
 
 ## What is already real
 

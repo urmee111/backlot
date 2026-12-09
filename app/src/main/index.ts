@@ -5,6 +5,7 @@ import { createMainWindow } from './window'
 import { registerIpc, broadcastLibraryStatus } from './ipc'
 import { registerBacklotScheme, registerBacklotProtocol } from './protocol'
 import { openLibrary, closeLibrary } from './library/open'
+import { initComponents, cancelAll as cancelComponentDownloads } from './components'
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL']
 
@@ -40,6 +41,9 @@ if (!gotLock) {
     // initial HTML both start correct. See theme.ts.
     const settings = getSettings()
     applyThemeSource(settings.theme)
+
+    // Work out what is already installed before the window can ask.
+    await initComponents()
 
     registerIpc()
     createMainWindow(currentTheme())
@@ -80,6 +84,9 @@ if (!gotLock) {
     if (shuttingDown) return
     event.preventDefault()
     shuttingDown = true
+    // Abort any download in flight. Partial files are kept, so the next launch
+    // resumes rather than starting the 85 MB again.
+    cancelComponentDownloads()
     void closeLibrary()
       .catch((err) => console.error('[library] error during shutdown:', err))
       .finally(() => app.quit())

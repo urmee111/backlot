@@ -13,8 +13,16 @@ import {
   pathPayloadSchema,
   settingsPatchSchema,
   wizardCompleteSchema,
+  componentPayloadSchema,
   ValidationError
 } from './validation'
+import {
+  snapshot as componentsSnapshot,
+  install as installComponentById,
+  installAll as installAllComponents,
+  cancel as cancelComponent,
+  onComponentChange
+} from './components'
 
 /**
  * Every channel is registered here, typed against the shared contract and
@@ -60,6 +68,10 @@ export function broadcastLibraryStatus(status: LibraryStatus): void {
 }
 
 export function registerIpc(): void {
+  // Component progress is pushed, not polled: a download emits several times a
+  // second and the renderer should not be asking.
+  onComponentChange((id, state) => broadcast('components:changed', { id, state }))
+
   /**
    * Synchronous, and deliberately so: the preload needs the resolved theme
    * before the first paint. This is the only sendSync channel in the app.
@@ -195,5 +207,21 @@ export function registerIpc(): void {
     const next = patchSettings({ tier, wizardCompleted: true })
     broadcastSettings(next)
     return next
+  })
+
+  // --- External components -----------------------------------------------
+
+  handle('components:snapshot', () => componentsSnapshot())
+
+  handle('components:install', async (payload) => {
+    const { id } = parseOrThrow('components:install', componentPayloadSchema, payload)
+    return installComponentById(id)
+  })
+
+  handle('components:install-all', () => installAllComponents())
+
+  handle('components:cancel', (payload) => {
+    const { id } = parseOrThrow('components:cancel', componentPayloadSchema, payload)
+    cancelComponent(id)
   })
 }

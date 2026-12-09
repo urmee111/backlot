@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Sun, Moon, MonitorCog, FolderOpen, DatabaseBackup, RefreshCw } from 'lucide-react'
 import { Segmented, SettingRow } from '@/components/ui/Controls'
 import { Button } from '@/components/ui/Button'
+import { ComponentList, InstallAllButton, useComponents } from '@/components/ComponentList'
 import { useUi } from '@/lib/store'
 import type { Density, MotionPreference, ThemePreference } from '@shared/ipc'
 import { formatBytes, type LibraryStats, type Tier, type TierSummary } from '@shared/library'
@@ -18,6 +19,7 @@ export function Settings(): React.JSX.Element {
   const [tiers, setTiers] = useState<TierSummary[]>([])
   const [backupNote, setBackupNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const { snapshot: componentsSnapshot, refresh: refreshComponents } = useComponents()
 
   const loadStats = useCallback(async (): Promise<void> => {
     setStats(await window.api.invoke('library:stats'))
@@ -189,6 +191,34 @@ export function Settings(): React.JSX.Element {
             </dl>
           ) : (
             <p className="py-3 text-[0.8125rem] text-ink-3">No library is open.</p>
+          )}
+        </section>
+
+        {/* ---------------------------------------------------------------- */}
+        <section className="mt-10">
+          <h2 className="mb-1 text-[0.6875rem] font-medium tracking-wide text-ink-3 uppercase">
+            Tools
+          </h2>
+          <p className="mb-3 text-[0.75rem] leading-relaxed text-ink-3">
+            Downloaded once and kept on this machine. Each download is checked
+            against a known checksum before it is installed.
+          </p>
+          {componentsSnapshot ? (
+            <>
+              <ComponentList
+                components={componentsSnapshot.components}
+                onChanged={() => void refreshComponents()}
+              />
+              <div className="mt-3">
+                <InstallAllButton
+                  snapshot={componentsSnapshot}
+                  onDone={() => void refreshComponents()}
+                  label="Download missing"
+                />
+              </div>
+            </>
+          ) : (
+            <p className="py-3 text-[0.8125rem] text-ink-3">Checking…</p>
           )}
         </section>
 

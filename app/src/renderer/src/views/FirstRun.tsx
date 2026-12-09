@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FloatingCard } from '@/components/ui/Feedback'
+import { ComponentList, InstallAllButton, useComponents } from '@/components/ComponentList'
 import { formatBytes, type HardwareProfile, type RootValidation, type Tier, type TierSummary } from '@shared/library'
 import { useUi } from '@/lib/store'
 import { useMotionAllowed } from '@/lib/appearance'
@@ -26,7 +27,7 @@ import { cn } from '@/lib/cn'
  * deliberately a secondary button.
  */
 
-type Step = 'welcome' | 'folder' | 'hardware'
+type Step = 'welcome' | 'folder' | 'hardware' | 'components'
 
 export function FirstRun(): React.JSX.Element {
   const [step, setStep] = useState<Step>('welcome')
@@ -54,7 +55,8 @@ export function FirstRun(): React.JSX.Element {
           >
             {step === 'welcome' ? <Welcome onNext={() => setStep('folder')} /> : null}
             {step === 'folder' ? <ChooseFolder onNext={() => setStep('hardware')} /> : null}
-            {step === 'hardware' ? <ChooseTier /> : null}
+            {step === 'hardware' ? <ChooseTier onNext={() => setStep('components')} /> : null}
+            {step === 'components' ? <SetupComponents /> : null}
           </motion.div>
         </AnimatePresence>
 
@@ -65,7 +67,7 @@ export function FirstRun(): React.JSX.Element {
 }
 
 function Dots({ step }: { step: Step }): React.JSX.Element {
-  const steps: Step[] = ['welcome', 'folder', 'hardware']
+  const steps: Step[] = ['welcome', 'folder', 'hardware', 'components']
   return (
     <div className="mt-10 flex justify-center gap-1.5">
       {steps.map((s) => (
@@ -256,12 +258,12 @@ function ChooseFolder({ onNext }: { onNext: () => void }): React.JSX.Element {
   )
 }
 
-function ChooseTier(): React.JSX.Element {
+function ChooseTier({ onNext }: { onNext: () => void }): React.JSX.Element {
   const [profile, setProfile] = useState<HardwareProfile | null>(null)
   const [tiers, setTiers] = useState<TierSummary[]>([])
   const [selected, setSelected] = useState<Tier | null>(null)
   const [saving, setSaving] = useState(false)
-  const setSettings = useUi((s) => s.setSettings)
+  const patchSettings = useUi((s) => s.patchSettings)
 
   useEffect(() => {
     void (async () => {
@@ -275,12 +277,14 @@ function ChooseTier(): React.JSX.Element {
     })()
   }, [])
 
-  const finish = async (): Promise<void> => {
+  const next = async (): Promise<void> => {
     if (!selected) return
     setSaving(true)
     try {
-      const next = await window.api.invoke('wizard:complete', { tier: selected })
-      setSettings(next)
+      // Save the tier now but leave the wizard open: the last step needs it to
+      // say what will be downloaded.
+      await patchSettings({ tier: selected })
+      onNext()
     } finally {
       setSaving(false)
     }
@@ -359,10 +363,85 @@ function ChooseTier(): React.JSX.Element {
         size="lg"
         className="mt-7"
         disabled={!selected || saving}
-        onClick={() => void finish()}
+        onClick={() => void next()}
+        trailing={<ArrowRight size={15} />}
       >
-        {saving ? 'Finishing…' : 'Open Backlot'}
+        Continue
       </Button>
+    </div>
+  )
+}
+
+/**
+ * The last step: fetch FFmpeg, yt-dlp and friends.
+ *
+ * Deliberately skippable. The downloads are large, the user may be on a phone
+ * tether, and Backlot is still useful without them — the library, boards and
+ * everything already on disk work fine. Settings has the same list, so nothing
+ * is lost by saying "not now".
+ */
+function SetupComponents(): React.JSX.Element {
+  const { snapshot, refresh } = useComponents()
+  const setSettings = useUi((s) => s.setSettings)
+  const [finishing, setFinishing] = useState(false)
+
+  const finish = async (): Promise<void> => {
+    setFinishing(true)
+    try {
+      const tier = useUi.getState().settings.tier ?? 'standard'
+      setSettings(await window.api.invoke('wizard:complete', { tier }))
+    } finally {
+      setFinishing(false)
+    }
+  }
+
+  if (!snapshot) {
+    return (
+      <div className="flex items-center gap-2.5 text-[0.875rem] text-ink-2">
+        <Loader2 size={16} className="animate-spin" />
+        Checking what is already installed…
+      </div>
+    )
+  }
+
+  const blocked = snapshot.components.filter((c) => c.state.status === 'blocked')
+  const everythingReady = snapshot.components.every(
+    (c) => c.state.status === 'ready' || c.state.status === 'blocked'
+  )
+
+  return (
+    <div>
+      <h2 className="text-[1.375rem] font-semibold tracking-tight text-ink">
+        A few tools to fetch
+      </h2>
+      <p className="mt-2 text-[0.875rem] leading-relaxed text-ink-2">
+        Backlot uses these to download and read video. They are downloaded once
+        and kept on your machine. You can do this later if now is a bad time.
+      </p>
+
+      <div className="mt-5">
+        <ComponentList components={snapshot.components} onChanged={() => void refresh()} />
+      </div>
+
+      {blocked.length > 0 ? (
+        <p className="mt-4 text-[0.75rem] leading-relaxed text-ink-3">
+          Items marked above are unavailable in this build because their
+          downloads were not checksum-pinned. Backlot will not fetch an
+          executable it cannot verify.
+        </p>
+      ) : null}
+
+      <div className="mt-7 flex flex-wrap items-center gap-2">
+        <InstallAllButton snapshot={snapshot} onDone={() => void refresh()} />
+        <Button
+          variant={everythingReady ? 'primary' : 'ghost'}
+          size={everythingReady ? 'lg' : 'md'}
+          disabled={finishing}
+          onClick={() => void finish()}
+        >
+          {everythingReady ? 'Open Backlot' : 'Skip for now'}
+        </Button>
+      </div>
     </div>
   )
 }
